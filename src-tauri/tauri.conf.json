@@ -1,22 +1,13 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "superRadio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "identifier": "com.supertxull.superradio",
   "build": {
     "frontendDist": "../ui"
   },
   "app": {
-    "windows": [
-      {
-        "title": "superRadio",
-        "width": 1080,
-        "height": 720,
-        "minWidth": 760,
-        "minHeight": 520,
-        "center": true
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": null
     }

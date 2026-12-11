@@ -179,6 +179,7 @@
     const g = window.SR_GROUPS.find((x) => x.id === view);
     $("#viewTitle").textContent = g ? g.name : titles[view] || "superRadio";
     $("#searchPanel").classList.toggle("hidden", view !== "search");
+    $("#favTools").classList.toggle("hidden", view !== "fav");
     const grid = $("#list"); grid.innerHTML = "";
     const list = visibleList();
     if (view === "fav") {
@@ -207,6 +208,43 @@
     }
     store.set("favs", favs);
     updateFavBtn(); render();
+  }
+
+  // ───────────── exportar / importar favoritas ─────────────
+  function exportFavs() {
+    const fuentes = {}, extras = {};
+    favs.forEach((id) => {
+      if (extra[id]) extras[id] = extra[id];
+      const c = cache[id]; if (!c) return;
+      // de las emisoras de la lista basta con la fuente elegida; de las añadidas desde Buscar se guarda también su URL
+      fuentes[id] = { custom: c.custom || "", sel: c.sel || 0 };
+      if (!byId[id]) fuentes[id].cands = c.cands;
+    });
+    const data = { app: "superRadio", formato: 1, fecha: new Date().toISOString(), favoritas: favs, extra: extras, fuentes };
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    a.download = "superRadio-favoritas.json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(`${favs.length} favoritas exportadas (carpeta Descargas)`);
+  }
+  async function importFavs(file) {
+    try {
+      const d = JSON.parse(await file.text());
+      if (!d || d.app !== "superRadio" || !Array.isArray(d.favoritas)) throw new Error();
+      Object.assign(extra, d.extra || {});
+      for (const [id, f] of Object.entries(d.fuentes || {})) {
+        const c = cache[id] || { ts: 0, cands: [], sel: 0, custom: "" };
+        if (Array.isArray(f.cands) && f.cands.length) { c.cands = f.cands; c.ts = c.ts || Date.now(); }
+        if (f.custom) c.custom = f.custom;
+        if (Number.isInteger(f.sel) && f.sel >= 0) c.sel = f.sel;
+        cache[id] = c;
+      }
+      let added = 0;
+      d.favoritas.forEach((id) => { if (getStation(id) && !favs.includes(id)) { favs.push(id); added++; } });
+      store.set("extra", extra); store.set("favs", favs); saveCache();
+      updateFavBtn(); render(); toast(added ? `${added} favoritas importadas` : "No había favoritas nuevas");
+    } catch { toast("El archivo no es una exportación de superRadio"); }
   }
 
   // ───────────── búsqueda libre ─────────────
@@ -376,6 +414,9 @@
   $("#favBtn").onclick = () => current && toggleFav(current);
   $("#srcBtn").onclick = () => current ? openSources(current) : toast("Primero elige una emisora");
   $("#filter").oninput = render;
+  $("#exportBtn").onclick = exportFavs;
+  $("#importBtn").onclick = () => $("#importFile").click();
+  $("#importFile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) importFavs(f); };
   $("#refreshBtn").onclick = async () => { toast("Actualizando emisoras…"); await resolveAll(true); toast("Emisoras actualizadas"); };
   $("#doSearch").onclick = () => { const q = $("#q").value.trim(); if (q) { document.querySelectorAll(".chip.on").forEach((c) => c.classList.remove("on")); search({ name: q }); } };
   $("#q").onkeydown = (e) => { if (e.key === "Enter") $("#doSearch").click(); };

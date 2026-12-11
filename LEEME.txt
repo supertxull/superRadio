@@ -15,6 +15,16 @@ Atajos
 Si una emisora no suena o sale la de otra ciudad, pulsa ⇄ y elige otra fuente
 (o pega una URL propia). La elección se recuerda.
 
+Favoritas
+  Pulsa la estrella de cualquier emisora. En la vista Favoritas tienes
+  «Exportar» (guarda un archivo superRadio-favoritas.json en Descargas) e
+  «Importar» (lo carga en otro equipo).
+
+Modo portable
+  Favoritas, volumen y fuentes elegidas se guardan en la carpeta
+  «superRadio-datos», junto al .exe. Copia las dos cosas juntas y te llevas
+  todo a otro PC o a un pendrive. Si el .exe está en una carpeta donde no se
+  puede escribir, se guardan en %LOCALAPPDATA%\com.supertxull.superradio.
+
 Las direcciones de las emisoras salen del directorio abierto Radio Browser
-(radio-browser.info). Favoritas, volumen y fuentes elegidas se guardan en el
-perfil de WebView2 del usuario (%LOCALAPPDATA%\com.supertxull.superradio).
+(radio-browser.info).

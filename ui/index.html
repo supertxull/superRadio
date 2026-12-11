@@ -21,6 +21,11 @@
     <header class="top">
       <h1 id="viewTitle">Favoritas</h1>
       <div class="top-right">
+        <span id="favTools" class="fav-tools hidden">
+          <button class="btn ghost sm" id="exportBtn" title="Guardar tus favoritas en un archivo">⭳ Exportar</button>
+          <button class="btn ghost sm" id="importBtn" title="Cargar favoritas desde un archivo">⭱ Importar</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
+        </span>
         <input id="filter" type="search" placeholder="Filtrar esta lista…" autocomplete="off">
       </div>
     </header>
