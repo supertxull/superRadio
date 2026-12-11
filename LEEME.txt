@@ -1,0 +1,20 @@
+superRadio — radio online portable para Windows 10/11
+=====================================================
+
+Uso: haz doble clic en superRadio.exe. No necesita instalación.
+Requisito: Microsoft Edge WebView2 (viene de serie en Windows 10/11 actualizados).
+
+Atajos
+  Espacio      reproducir / pausa
+  ← / →        emisora anterior / siguiente
+  ↑ / ↓        volumen
+  M            silencio
+  Ctrl+F       buscar emisoras en todo el mundo
+  Clic derecho sobre una emisora: cambiar la fuente del stream
+
+Si una emisora no suena o sale la de otra ciudad, pulsa ⇄ y elige otra fuente
+(o pega una URL propia). La elección se recuerda.
+
+Las direcciones de las emisoras salen del directorio abierto Radio Browser
+(radio-browser.info). Favoritas, volumen y fuentes elegidas se guardan en el
+perfil de WebView2 del usuario (%LOCALAPPDATA%\com.supertxull.superradio).

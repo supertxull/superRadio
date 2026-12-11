@@ -1,0 +1,51 @@
+name: Compilar superRadio (Windows portable)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Instalar Tauri CLI
+        run: npm install
+
+      - name: Compilar
+        run: npx tauri build --no-bundle
+
+      - name: Preparar paquete portable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item src-tauri/target/release/superradio.exe dist/superRadio.exe
+          Copy-Item LEEME.txt dist/LEEME.txt
+          Compress-Archive -Path dist/* -DestinationPath superRadio-portable.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: superRadio-portable
+          path: dist/
+
+      - name: Publicar versión (release)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: superRadio-portable.zip

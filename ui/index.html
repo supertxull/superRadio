@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>superRadio</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="logo">◉</span><span>super<b>Radio</b></span></div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <div class="api-state" id="apiState">Directorio: conectando…</div>
+      <button class="link" id="refreshBtn" title="Volver a buscar las URLs de todas las emisoras">↻ Actualizar emisoras</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <h1 id="viewTitle">Favoritas</h1>
+      <div class="top-right">
+        <input id="filter" type="search" placeholder="Filtrar esta lista…" autocomplete="off">
+      </div>
+    </header>
+
+    <section id="searchPanel" class="search-panel hidden">
+      <div class="search-row">
+        <input id="q" type="search" placeholder="Nombre de emisora (p. ej. «techno», «Kiss», «Ibiza»)…" autocomplete="off">
+        <label class="chk"><input type="checkbox" id="onlyES"> Solo España</label>
+        <button class="btn" id="doSearch">Buscar</button>
+      </div>
+      <div class="chips" id="genres"></div>
+    </section>
+
+    <section id="list" class="grid"></section>
+    <div id="empty" class="empty hidden"></div>
+  </main>
+</div>
+
+<footer class="player">
+  <div class="now">
+    <div class="art" id="pArt"></div>
+    <div class="meta">
+      <div class="pname" id="pName">Elige una emisora</div>
+      <div class="pstate" id="pState">—</div>
+    </div>
+    <div class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="controls">
+    <button class="cbtn" id="prevBtn" title="Anterior (←)">⏮</button>
+    <button class="cbtn play" id="playBtn" title="Reproducir / pausa (Espacio)">▶</button>
+    <button class="cbtn" id="nextBtn" title="Siguiente (→)">⏭</button>
+  </div>
+  <div class="right">
+    <button class="cbtn sm" id="favBtn" title="Añadir a favoritas">☆</button>
+    <button class="cbtn sm" id="srcBtn" title="Cambiar fuente del stream">⇄</button>
+    <select id="sleep" title="Temporizador de apagado">
+      <option value="0">⏾ Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">60 min</option><option value="90">90 min</option>
+    </select>
+    <button class="cbtn sm" id="muteBtn" title="Silencio (M)">🔊</button>
+    <input type="range" id="vol" min="0" max="100" value="80" title="Volumen (↑ ↓)">
+  </div>
+</footer>
+
+<dialog id="srcDlg">
+  <form method="dialog">
+    <h3>Fuentes para <span id="srcName"></span></h3>
+    <p class="hint">Si una emisora no suena o es otra ciudad, elige otra fuente. Se recordará.</p>
+    <div id="srcList" class="src-list"></div>
+    <div class="dlg-actions">
+      <input id="srcCustom" type="url" placeholder="…o pega una URL de stream (http/https)">
+      <button class="btn" value="custom" id="srcUseCustom">Usar URL</button>
+      <button class="btn ghost" value="cancel">Cerrar</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast"></div>
+<audio id="audio" preload="none"></audio>
+
+<script src="hls.min.js"></script>
+<script src="stations.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
