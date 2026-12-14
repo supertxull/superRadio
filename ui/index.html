@@ -13,6 +13,8 @@
     <nav id="nav"></nav>
     <div class="side-foot">
       <div class="api-state" id="apiState">Directorio: conectando…</div>
+      <div class="api-state health" id="healthState"></div>
+      <button class="link" id="checkBtn" title="Volver a comprobar qué emisoras emiten">✓ Comprobar ahora</button><br>
       <button class="link" id="refreshBtn" title="Volver a buscar las URLs de todas las emisoras">↻ Actualizar emisoras</button>
     </div>
   </aside>
@@ -26,6 +28,7 @@
           <button class="btn ghost sm" id="importBtn" title="Cargar favoritas desde un archivo">⭱ Importar</button>
           <input type="file" id="importFile" accept=".json,application/json" hidden>
         </span>
+        <label class="chk" title="No mostrar las emisoras que no responden"><input type="checkbox" id="hideDown"> Ocultar caídas</label>
         <input id="filter" type="search" placeholder="Filtrar esta lista…" autocomplete="off">
       </div>
     </header>

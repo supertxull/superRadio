@@ -41,6 +41,59 @@
   const getStation = (id) => byId[id] || extra[id] || searchResults.find((s) => s.id === id) || null;
   const saveCache = () => store.set("cache", cache);
 
+  // ───────────── comprobación de emisoras caídas ─────────────
+  // health: id → { ok: true|false, ts }. Se comprueba en segundo plano abriendo
+  // el stream unos segundos sin sonido; si no responde, se prueba la siguiente fuente.
+  const HEALTH_MIN = 30;
+  let health = store.get("health", {});
+  const saveHealth = () => store.set("health", health);
+  const setHealth = (id, ok) => { health[id] = { ok, ts: Date.now() }; saveHealth(); refreshCard(id); updateHealthState(); };
+  function probeAudio(url) {
+    return new Promise((res) => {
+      const a = new Audio(); a.muted = true; a.preload = "auto";
+      let done = false;
+      const fin = (ok) => { if (done) return; done = true; clearTimeout(t); a.removeAttribute("src"); try { a.load(); } catch {} res(ok); };
+      const t = setTimeout(() => fin(false), 10000);
+      a.addEventListener("canplay", () => fin(true)); a.addEventListener("loadeddata", () => fin(true));
+      a.addEventListener("error", () => fin(false));
+      a.src = url;
+    });
+  }
+  async function probe(cand) {
+    if (window.srProbe) return window.srProbe(cand);        // gancho para la vista previa
+    if (cand.hls || /\.m3u8(\?|$)/i.test(cand.url)) return cand.lastcheckok !== false; // HLS: confía en Radio Browser
+    return probeAudio(cand.url);
+  }
+  async function checkStation(st, force = false) {
+    const h = health[st.id];
+    if (!force && h && Date.now() - h.ts < HEALTH_MIN * 60000) return h.ok;
+    if (current && current.id === st.id && playing) { setHealth(st.id, true); return true; }
+    let c; try { c = byId[st.id] ? await resolve(st) : cache[st.id]; } catch {}
+    if (!c) { setHealth(st.id, false); return false; }
+    if (c.custom) { const ok = await probe({ url: c.custom }); setHealth(st.id, ok); return ok; }
+    const n = (c.cands || []).length;
+    for (let k = 0; k < Math.min(n, 3); k++) {
+      const i = ((c.sel || 0) + k) % n;
+      if (await probe(c.cands[i])) { if (c.sel !== i) { c.sel = i; saveCache(); } setHealth(st.id, true); return true; }
+    }
+    setHealth(st.id, false); return false;
+  }
+  let checking = false;
+  async function checkAll(force = false) {
+    if (checking) return; checking = true; updateHealthState();
+    const ids = [...new Set([...favs, ...CURATED.map((s) => s.id)])];
+    const queue = ids.map(getStation).filter(Boolean);
+    const worker = async () => { while (queue.length) { const st = queue.shift(); try { await checkStation(st, force); } catch {} } };
+    await Promise.all([worker(), worker()]);
+    checking = false; updateHealthState();
+  }
+  function updateHealthState() {
+    const el2 = document.getElementById("healthState"); if (!el2) return;
+    const vals = Object.entries(health).filter(([id]) => getStation(id));
+    const down = vals.filter(([, h]) => !h.ok).length, up = vals.length - down;
+    el2.textContent = (checking ? "Comprobando emisoras… " : "") + (vals.length ? `● ${up} activas · ${down} caídas` : "");
+  }
+
   // ───────────── Radio Browser API ─────────────
   const MIRRORS = ["https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info", "https://nl1.api.radio-browser.info", "https://at1.api.radio-browser.info", "https://fi1.api.radio-browser.info"];
   let mirror = store.get("mirror", 0);
@@ -64,7 +117,7 @@
   function setApiState(ok) {
     $("#apiState").textContent = ok ? "Directorio: Radio Browser ✓" : "Directorio: sin conexión ✗";
   }
-  const toCand = (r) => ({ uuid: r.stationuuid, name: (r.name || "").trim(), url: r.url_resolved || r.url, favicon: r.favicon || "", codec: r.codec || "", bitrate: r.bitrate || 0, hls: !!r.hls, country: r.countrycode || "", state: r.state || "", tags: r.tags || "" });
+  const toCand = (r) => ({ uuid: r.stationuuid, name: (r.name || "").trim(), url: r.url_resolved || r.url, favicon: r.favicon || "", codec: r.codec || "", bitrate: r.bitrate || 0, hls: !!r.hls, country: r.countrycode || "", state: r.state || "", tags: r.tags || "", lastcheckok: r.lastcheckok == null ? true : !!r.lastcheckok });
 
   async function resolve(st, force = false) {
     const c = cache[st.id];
@@ -143,6 +196,8 @@
 
   function subtitle(st) {
     const c = cache[st.id];
+    const h = health[st.id];
+    if (h && !h.ok) return "⚠ Caída ahora · " + new Date(h.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
     if (c && c.custom) return (st.tag ? st.tag + " · " : "") + "URL propia";
     const cand = c && c.cands && c.cands[c.sel || 0];
     const parts = [];
@@ -156,12 +211,16 @@
     const d = el("div", "card"); d.dataset.id = st.id;
     if (current && current.id === st.id) d.classList.add("playing");
     const c = cache[st.id];
-    if (byId[st.id] && c && !c.custom && !(c.cands || []).length) d.classList.add("bad");
+    const h = health[st.id];
+    if ((byId[st.id] && c && !c.custom && !(c.cands || []).length) || (h && !h.ok)) d.classList.add("down");
+    if (h && h.ok) d.classList.add("up");
+    if ($("#hideDown").checked && h && !h.ok && view !== "search") d.classList.add("hidden");
     const t = el("div", "t"); t.append(el("div", "n", st.name), el("div", "s", subtitle(st)));
     const star = el("button", "star" + (favs.includes(st.id) ? " on" : ""), favs.includes(st.id) ? "★" : "☆");
     star.title = "Favorita";
     star.onclick = (e) => { e.stopPropagation(); toggleFav(st); };
-    d.append(artFor(st), t, star);
+    const dot = el("span", "dot"); dot.title = h ? (h.ok ? "Emitiendo" : "Caída en la última comprobación") : "Sin comprobar";
+    d.append(artFor(st), t, star, dot);
     d.onclick = () => (current && current.id === st.id && playing ? stop() : play(st));
     d.oncontextmenu = (e) => { e.preventDefault(); openSources(st); };
     return d;
@@ -180,6 +239,7 @@
     $("#viewTitle").textContent = g ? g.name : titles[view] || "superRadio";
     $("#searchPanel").classList.toggle("hidden", view !== "search");
     $("#favTools").classList.toggle("hidden", view !== "fav");
+    $("#hideDown").parentElement.classList.toggle("hidden", view === "search");
     const grid = $("#list"); grid.innerHTML = "";
     const list = visibleList();
     if (view === "fav") {
@@ -188,7 +248,10 @@
       list.forEach((s) => { const k = s.g ? (window.SR_GROUPS.find((x) => x.id === s.g) || {}).name : "Añadidas"; (groups[k] = groups[k] || []).push(s); });
       const keys = Object.keys(groups);
       keys.forEach((k) => { if (keys.length > 1) grid.appendChild(el("div", "group-h", k)); groups[k].forEach((s) => grid.appendChild(card(s))); });
-    } else list.forEach((s) => grid.appendChild(card(s)));
+    } else {
+      let sub = null;
+      list.forEach((s) => { if (s.sub && s.sub !== sub) { sub = s.sub; grid.appendChild(el("div", "group-h", sub)); } grid.appendChild(card(s)); });
+    }
     const empty = $("#empty");
     if (!list.length) {
       empty.textContent = view === "fav" ? "Aún no tienes favoritas. Pulsa ☆ en cualquier emisora para añadirla aquí."
@@ -335,6 +398,7 @@
       const r = await tryUrl(tr.url, tr.hls, token);
       if (token !== playToken) return;
       if (r.ok) {
+        if (!health[st.id] || !health[st.id].ok) setHealth(st.id, true);
         if (tr.i >= 0 && c.sel !== tr.i) { c.sel = tr.i; saveCache(); refreshCard(st.id); }
         setPlayingUI(true);
         const info = [tr.codec, tr.bitrate ? tr.bitrate + " kbps" : ""].filter(Boolean).join(" · ");
@@ -345,6 +409,7 @@
       if (r.why === "bloqueado") { setState("Pulsa ▶ para empezar a escuchar", ""); return; }
     }
     killSource(); setPlayingUI(false);
+    setHealth(st.id, false);
     setState("No disponible ahora mismo. Prueba ⇄ para cambiar de fuente.", "err");
   }
 
@@ -417,6 +482,9 @@
   $("#exportBtn").onclick = exportFavs;
   $("#importBtn").onclick = () => $("#importFile").click();
   $("#importFile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) importFavs(f); };
+  $("#checkBtn").onclick = () => { toast("Comprobando todas las emisoras…"); checkAll(true); };
+  $("#hideDown").checked = store.get("hideDown", false);
+  $("#hideDown").onchange = () => { store.set("hideDown", $("#hideDown").checked); render(); };
   $("#refreshBtn").onclick = async () => { toast("Actualizando emisoras…"); await resolveAll(true); toast("Emisoras actualizadas"); };
   $("#doSearch").onclick = () => { const q = $("#q").value.trim(); if (q) { document.querySelectorAll(".chip.on").forEach((c) => c.classList.remove("on")); search({ name: q }); } };
   $("#q").onkeydown = (e) => { if (e.key === "Enter") $("#doSearch").click(); };
@@ -454,7 +522,9 @@
   render();
   const last = getStation(store.get("last", ""));
   if (last) { current = last; $("#pName").textContent = last.name; updatePlayerArt(); updateFavBtn(); setState("Pulsa ▶ para escuchar"); }
-  resolveAll(false);
+  updateHealthState();
+  resolveAll(false).then(() => checkAll(false));
+  setInterval(() => checkAll(false), HEALTH_MIN * 60000);
 
   window.superRadio = { play, stop, resolve, cache: () => cache }; // para depurar desde la consola
 })();

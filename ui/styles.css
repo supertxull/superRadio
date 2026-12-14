@@ -49,7 +49,12 @@ input[type=search]:focus,input[type=url]:focus{border-color:var(--acc)}
 .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;gap:12px;align-items:center;cursor:pointer;transition:background .12s,border-color .12s}
 .card:hover{background:var(--card2)}
 .card.playing{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
-.card.bad{opacity:.55}
+.card.down{opacity:.5}
+.card.down .s{color:var(--err)}
+.card .dot{position:absolute;bottom:8px;right:9px;width:7px;height:7px;border-radius:50%;background:var(--line)}
+.card.up .dot{background:var(--acc);box-shadow:0 0 6px var(--acc)}
+.card.down .dot{background:var(--err)}
+.health{color:var(--tx)}
 .card .art{width:48px;height:48px;flex:none}
 .card .t{min-width:0;flex:1}
 .card .n{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
