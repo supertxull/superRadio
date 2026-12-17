@@ -11,6 +11,7 @@
   <aside class="side">
     <div class="brand"><span class="logo">◉</span><span>super<b>Radio</b></span></div>
     <nav id="nav"></nav>
+    <button class="add-btn" id="addBtn" title="Añadir una emisora pegando la dirección de su stream">＋ Añadir emisora</button>
     <div class="side-foot">
       <div class="api-state" id="apiState">Directorio: conectando…</div>
       <div class="api-state health" id="healthState"></div>
@@ -81,6 +82,25 @@
       <input id="srcCustom" type="url" placeholder="…o pega una URL de stream (http/https)">
       <button class="btn" value="custom" id="srcUseCustom">Usar URL</button>
       <button class="btn ghost" value="cancel">Cerrar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="addDlg">
+  <form method="dialog">
+    <h3 id="addTitle">Añadir emisora</h3>
+    <p class="hint">Pega la dirección del <b>stream</b> (el audio), no la de la página web. Suele acabar en algo como <code>/live</code>, <code>/stream</code>, <code>.mp3</code> o <code>.aac</code>.</p>
+    <label class="fld">Nombre<input id="addName" type="text" placeholder="p. ej. Sonaible" autocomplete="off"></label>
+    <label class="fld">URL del stream<input id="addUrl" type="url" placeholder="https://…" autocomplete="off"></label>
+    <label class="fld">Categoría<select id="addCat"><option value="nacional">Nacionales</option><option value="electronica">Electrónica</option></select></label>
+    <label class="chk" id="addFavRow"><input type="checkbox" id="addFav" checked> Añadir también a Favoritas</label>
+    <div class="add-msg" id="addMsg"></div>
+    <div class="dlg-actions">
+      <button class="btn ghost danger" id="addDel" type="button">Eliminar</button>
+      <span style="flex:1"></span>
+      <button class="btn ghost" id="addTest" type="button">Probar</button>
+      <button class="btn ghost" value="cancel">Cancelar</button>
+      <button class="btn" id="addSave" value="save">Guardar</button>
     </div>
   </form>
 </dialog>

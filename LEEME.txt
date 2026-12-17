@@ -15,6 +15,11 @@ Atajos
 Si una emisora no suena o sale la de otra ciudad, pulsa ⇄ y elige otra fuente
 (o pega una URL propia). La elección se recuerda.
 
+Añadir emisora
+  Botón «＋ Añadir emisora» (barra lateral): escribe un nombre, pega la URL
+  del stream y elige categoría. «Probar» comprueba si suena antes de guardar.
+  Para editarla o eliminarla: clic derecho sobre su tarjeta.
+
 Favoritas
   Pulsa la estrella de cualquier emisora. En la vista Favoritas tienes
   «Exportar» (guarda un archivo superRadio-favoritas.json en Descargas) e

@@ -38,7 +38,15 @@
   let hls = null;
   const audio = $("#audio");
 
-  const getStation = (id) => byId[id] || extra[id] || searchResults.find((s) => s.id === id) || null;
+  // Emisoras añadidas a mano por el usuario (id my:…)
+  let mine = store.get("mine", []);
+  const MINE_SUB = "Añadidas por ti";
+  const saveMine = () => store.set("mine", mine);
+  const mineCand = (m) => ({ uuid: "", name: m.name, url: m.url, favicon: "", codec: "", bitrate: 0, hls: /\.m3u8(\?|$)/i.test(m.url) });
+  const ensureMineCache = (m) => { cache[m.id] = { ts: Date.now(), cands: [mineCand(m)], sel: 0, custom: "" }; };
+  mine.forEach((m) => { if (!cache[m.id] || !(cache[m.id].cands || []).length || cache[m.id].cands[0].url !== m.url) ensureMineCache(m); });
+  const groupList = (g) => [...CURATED.filter((s) => s.g === g), ...mine.filter((m) => m.g === g)];
+  const getStation = (id) => byId[id] || mine.find((m) => m.id === id) || extra[id] || searchResults.find((s) => s.id === id) || null;
   const saveCache = () => store.set("cache", cache);
 
   // ───────────── comprobación de emisoras caídas ─────────────
@@ -81,7 +89,7 @@
   let checking = false;
   async function checkAll(force = false) {
     if (checking) return; checking = true; updateHealthState();
-    const ids = [...new Set([...favs, ...CURATED.map((s) => s.id)])];
+    const ids = [...new Set([...favs, ...CURATED.map((s) => s.id), ...mine.map((m) => m.id)])];
     const queue = ids.map(getStation).filter(Boolean);
     const worker = async () => { while (queue.length) { const st = queue.shift(); try { await checkStation(st, force); } catch {} } };
     await Promise.all([worker(), worker()]);
@@ -169,7 +177,7 @@
   function navItems() {
     return [
       { id: "fav", name: "Favoritas", icon: "★", count: favs.length },
-      ...window.SR_GROUPS.map((g) => ({ id: g.id, name: g.name, icon: g.icon, count: CURATED.filter((s) => s.g === g.id).length })),
+      ...window.SR_GROUPS.map((g) => ({ id: g.id, name: g.name, icon: g.icon, count: groupList(g.id).length })),
       { id: "search", name: "Buscar en el mundo", icon: "🔎" },
     ];
   }
@@ -188,7 +196,7 @@
     let list;
     if (view === "fav") list = favs.map(getStation).filter(Boolean);
     else if (view === "search") list = searchResults;
-    else list = CURATED.filter((s) => s.g === view);
+    else list = groupList(view);
     const f = norm($("#filter").value);
     if (f) list = list.filter((s) => norm(s.name + " " + (s.tag || "")).includes(f));
     return list;
@@ -197,6 +205,7 @@
   function subtitle(st) {
     const c = cache[st.id];
     const h = health[st.id];
+    if (st.own && !(h && !h.ok)) return "Añadida por ti";
     if (h && !h.ok) return "⚠ Caída ahora · " + new Date(h.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
     if (c && c.custom) return (st.tag ? st.tag + " · " : "") + "URL propia";
     const cand = c && c.cands && c.cands[c.sel || 0];
@@ -266,7 +275,7 @@
     if (i >= 0) favs.splice(i, 1);
     else {
       favs.push(st.id);
-      if (!byId[st.id]) { extra[st.id] = st; store.set("extra", extra); }
+      if (!byId[st.id] && !st.own) { extra[st.id] = st; store.set("extra", extra); }
       toast("Añadida a favoritas");
     }
     store.set("favs", favs);
@@ -283,7 +292,7 @@
       fuentes[id] = { custom: c.custom || "", sel: c.sel || 0 };
       if (!byId[id]) fuentes[id].cands = c.cands;
     });
-    const data = { app: "superRadio", formato: 1, fecha: new Date().toISOString(), favoritas: favs, extra: extras, fuentes };
+    const data = { app: "superRadio", formato: 1, fecha: new Date().toISOString(), favoritas: favs, extra: extras, fuentes, propias: mine };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     a.download = "superRadio-favoritas.json";
@@ -296,6 +305,12 @@
       const d = JSON.parse(await file.text());
       if (!d || d.app !== "superRadio" || !Array.isArray(d.favoritas)) throw new Error();
       Object.assign(extra, d.extra || {});
+      (Array.isArray(d.propias) ? d.propias : []).forEach((m) => {
+        if (!m || !m.id || !/^https?:/i.test(m.url || "") || mine.some((x) => x.id === m.id)) return;
+        const st = { id: String(m.id), name: String(m.name || "Emisora"), url: String(m.url), g: window.SR_GROUPS.some((g) => g.id === m.g) ? m.g : "nacional", sub: MINE_SUB, tag: "Añadida por ti", own: true };
+        mine.push(st); ensureMineCache(st);
+      });
+      saveMine();
       for (const [id, f] of Object.entries(d.fuentes || {})) {
         const c = cache[id] || { ts: 0, cands: [], sel: 0, custom: "" };
         if (Array.isArray(f.cands) && f.cands.length) { c.cands = f.cands; c.ts = c.ts || Date.now(); }
@@ -377,7 +392,7 @@
   async function play(st) {
     const token = ++playToken;
     current = st; store.set("last", st.id);
-    if (!byId[st.id] && !extra[st.id]) { extra[st.id] = st; store.set("extra", extra); }
+    if (!byId[st.id] && !st.own && !extra[st.id]) { extra[st.id] = st; store.set("extra", extra); }
     $("#pName").textContent = st.name; updatePlayerArt(); updateFavBtn();
     setPlayingUI(false);
     setState("Buscando emisora…");
@@ -422,7 +437,7 @@
     let l = visibleList();
     if (!current) { if (l.length) play(l[0]); return; }
     let i = l.findIndex((s) => s.id === current.id);
-    if (i < 0) { l = current.g ? CURATED.filter((s) => s.g === current.g) : l; i = l.findIndex((s) => s.id === current.id); }
+    if (i < 0) { l = current.g ? groupList(current.g) : l; i = l.findIndex((s) => s.id === current.id); }
     if (!l.length) return;
     play(l[(i + dir + l.length) % l.length]);
   }
@@ -434,6 +449,7 @@
 
   // ───────────── fuentes (diálogo) ─────────────
   async function openSources(st) {
+    if (st.own) return openAdd(st);
     const dlg = $("#srcDlg"); $("#srcName").textContent = st.name;
     const box = $("#srcList"); box.innerHTML = "<div class='hint'>Buscando…</div>";
     $("#srcCustom").value = (cache[st.id] || {}).custom || "";
@@ -457,6 +473,65 @@
       cache[st.id].custom = u; saveCache(); refreshCard(st.id); play(st);
     };
   }
+
+  // ───────────── añadir / editar emisora propia ─────────────
+  let editing = null;
+  function openAdd(st = null) {
+    editing = st;
+    $("#addTitle").textContent = st ? "Editar emisora" : "Añadir emisora";
+    $("#addName").value = st ? st.name : "";
+    $("#addUrl").value = st ? st.url : "";
+    $("#addCat").value = st ? st.g : (window.SR_GROUPS.some((g) => g.id === view) ? view : "nacional");
+    $("#addFav").checked = st ? favs.includes(st.id) : true;
+    $("#addFavRow").classList.toggle("hidden", !!st);
+    $("#addDel").classList.toggle("hidden", !st);
+    $("#addMsg").textContent = "";
+    $("#addDlg").showModal();
+    setTimeout(() => (st ? $("#addUrl") : $("#addName")).focus(), 50);
+  }
+  function readAdd() {
+    const name = $("#addName").value.trim(), url = $("#addUrl").value.trim();
+    if (!name) { $("#addMsg").textContent = "Escribe un nombre."; return null; }
+    if (!/^https?:\/\/\S+$/i.test(url)) { $("#addMsg").textContent = "La URL debe empezar por http:// o https://"; return null; }
+    if (/\.(pls|m3u|asx)(\?|$)/i.test(url)) $("#addMsg").textContent = "Ojo: parece una lista (.pls/.m3u), no el stream. Si no suena, abre ese archivo y copia la dirección que trae dentro.";
+    return { name, url, g: $("#addCat").value };
+  }
+  $("#addTest").onclick = async () => {
+    const v = readAdd(); if (!v) return;
+    $("#addMsg").textContent = "Probando…";
+    const ok = await probe({ name: v.name, url: v.url, hls: /\.m3u8(\?|$)/i.test(v.url) });
+    $("#addMsg").textContent = ok ? "✓ Responde: la emisora está emitiendo." : "✗ No responde. Revisa la URL (o la emisora está caída ahora mismo).";
+  };
+  $("#addSave").onclick = (e) => {
+    e.preventDefault();
+    const v = readAdd(); if (!v) return;
+    let st;
+    if (editing) { st = editing; Object.assign(st, v); }
+    else {
+      st = { id: "my:" + Date.now().toString(36), ...v, sub: MINE_SUB, tag: "Añadida por ti", own: true };
+      mine.push(st);
+      if ($("#addFav").checked && !favs.includes(st.id)) { favs.push(st.id); store.set("favs", favs); }
+    }
+    saveMine(); ensureMineCache(st); saveCache(); delete health[st.id]; saveHealth();
+    $("#addDlg").close();
+    view = st.g; store.set("view", view); render();
+    toast(editing ? "Emisora actualizada" : "Emisora añadida");
+    if (editing && current && current.id === st.id) play(st); else checkStation(st, true);
+  };
+  $("#addDel").onclick = (e) => {
+    e.preventDefault();
+    if (!editing) return;
+    const id = editing.id;
+    if ($("#addDel").dataset.sure !== id) { $("#addDel").dataset.sure = id; $("#addDel").textContent = "¿Seguro? Pulsa otra vez"; return; }
+    mine = mine.filter((m) => m.id !== id); saveMine();
+    favs = favs.filter((f) => f !== id); store.set("favs", favs);
+    delete cache[id]; saveCache(); delete health[id]; saveHealth();
+    if (current && current.id === id) { stop(); current = null; $("#pName").textContent = "Elige una emisora"; setState("—"); }
+    $("#addDel").dataset.sure = ""; $("#addDel").textContent = "Eliminar";
+    $("#addDlg").close(); render(); updateHealthState(); toast("Emisora eliminada");
+  };
+  $("#addDlg").addEventListener("close", () => { $("#addDel").dataset.sure = ""; $("#addDel").textContent = "Eliminar"; });
+  $("#addBtn").onclick = () => openAdd();
 
   // ───────────── volumen, temporizador, teclado ─────────────
   const vol = $("#vol");
@@ -496,7 +571,7 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.target.matches("input,select,textarea") || $("#srcDlg").open) return;
+    if (e.target.matches("input,select,textarea") || $("#srcDlg").open || $("#addDlg").open) return;
     if (e.code === "Space") { e.preventDefault(); toggle(); }
     else if (e.key === "ArrowRight") step(1);
     else if (e.key === "ArrowLeft") step(-1);
